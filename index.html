@@ -421,8 +421,8 @@ function renderHome(){
   if(priced){u.textContent=(a.unreal>=0?'+':'')+fmt(a.unreal);u.className='v '+(a.unreal>=0?'pos':'neg');}
   else{u.textContent='—';u.className='v';}
   const r=document.getElementById('sReal');
-  r.textContent=(a.realTotal>=0?'+':'')+fmt(a.realTotal);
-  r.className='v '+(a.realTotal>=0?'pos':'neg');
+  r.textContent=(a.realTotal>0?'+':'')+fmt(a.realTotal);
+  r.className='v '+(a.realTotal>0?'pos':a.realTotal<0?'neg':'');
   const rt=document.getElementById('sRet');
   if(priced){rt.textContent=(a.ret>=0?'+':'')+a.ret.toFixed(2)+'%';rt.className='v '+(a.ret>=0?'pos':'neg');}
   else{rt.textContent='—';rt.className='v';}
