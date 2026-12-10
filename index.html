@@ -121,6 +121,11 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 .rowline{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px;border-bottom:1px solid #1a2330}
 .rowline:last-child{border-bottom:none}
 .rowline span:last-child{direction:ltr;font-variant-numeric:tabular-nums;font-weight:600}
+@media (min-width:700px){
+  header,main{max-width:640px;margin-inline:auto}
+  nav{justify-content:center}
+  nav button{flex:0 0 110px}
+}
 </style>
 </head>
 <body>
@@ -773,7 +778,7 @@ function renderReports(){
     ['اللي سحبته',fmt(a.totals.withdraw),''],
     ['صافي اللي دخل المحفظة',fmt(a.invested-a.totals.withdraw),''],
     ['القيمة الحالية'+(priced?'':' (على التكلفة)'),fmt(valNow),''],
-    ['إجمالي الربح (محقق + غير محقق)',(totalProfit>=0?'+':'')+fmt(totalProfit),totalProfit>=0?'pos':'neg'],
+    ['إجمالي الربح (محقق + غير محقق)',(totalProfit>0?'+':'')+fmt(totalProfit),totalProfit>0?'pos':totalProfit<0?'neg':''],
     ['نسبة الربح على رأس المال',pctTxt(profitPct),profitPct>=0?'pos':'neg'],
     ['نسبة الربح المحقق (على تكلفة المبيعات)',pctTxt(realPct),realPct>=0?'pos':'neg'],
     ['نسبة الربح غير المحقق (على تكلفة الحيازة)',pctTxt(unrealPct),unrealPct>=0?'pos':'neg'],
