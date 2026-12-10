@@ -261,7 +261,7 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
       <input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" onchange="importJSON(this)">
       <div class="hint">استيراد ملف JSON أو TXT (نفس الصيغة) بيستبدل كل البيانات الحالية.</div>
       <div class="sep"></div>
-      <button class="btn danger wide" onclick="resetSeed()">إرجاع البيانات الأصلية (المستخرجة من الصور)</button>
+      <button class="btn danger wide" onclick="resetSeed()">مسح كل البيانات والبدء من جديد</button>
     </div>
     <div class="card">
       <h2>عن البيانات</h2>
@@ -847,10 +847,9 @@ renderFilters();
 renderHome();
 renderAnalysis();
 renderReports();
-$('aboutData').innerHTML='البيانات مستخرجة من <b>28 صورة</b> من تطبيق الاستثمار (إيداعات، سحب، أوردرات شراء ذهب وفضة، وعمليات بيع) بتاريخ 10 ديسمبر 2026.'+
- '<br><br>الصف النصي اللي اتبعت (إيداع 50,000 — معاملة #160909 — instaPay — مرجع 0656ba0e-5076-453e-C — 19 نوفمبر 2026 12:38 ظهرًا واتقيد 1:58 عصرًا) طلع <b>نفسه موجود في الصورة</b> رقم 29bafd12، فاتسجل مرة واحدة بس علشان الحسابات متتكررش.'+
- '<br><br>وقت السحب في الصور مقطوع عند «Withdrawal completed» من غير ساعة، فاتسجل وقت تقديم الطلب.'+
- '<br><br>كل حاجة محفوظة في متصفح جهازك بس (localStorage). خد نسخة JSON من وقت للتاني.';
+$('aboutData').innerHTML='النسخة المنشورة هنا <b>فاضية</b>: مفيش أي أرقام جوّاها، وأي حد يفتح اللينك مش هيشوف بياناتك.'+
+ '<br><br>بياناتك (28 معاملة) بتوصلك في ملف <b>gold-silver-data.txt</b> على واتساب. نزّله، وبعدين من هنا: إعدادات ← استرجاع نسخة ← اختار الملف ← استيراد.'+
+ '<br><br>بعد الاستيراد كل حاجة بتتحفظ في متصفح جهازك بس (localStorage) ومش بتطلع على أي سيرفر. خد نسخة JSON من وقت للتاني كاحتياطي.';
 $('hdrSub').textContent=db.tx.length+' معاملة · محفوظة على جهازك';
 function applyHash(){
   const h=(location.hash||'').replace('#','');
