@@ -1047,7 +1047,12 @@ function applyHash(){
 }
 window.addEventListener('hashchange',applyHash);
 applyHash();
-try{ if(!db.world||!db.world.at||(Date.now()-db.world.at)>1800000) fetchWorld(true); }catch(e){}
+function autoWorld(){
+  try{ if(!db.world||!db.world.at||(Date.now()-db.world.at)>1800000) fetchWorld(true); }
+  catch(e){ console.warn('world auto-fetch failed',e); }
+}
+if(document.readyState==='complete') setTimeout(autoWorld,400);
+else window.addEventListener('load',()=>setTimeout(autoWorld,400));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dlg').open) closeForm();});
 </script>
 </body>
