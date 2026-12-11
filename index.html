@@ -155,17 +155,25 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
       <div class="stat"><div class="k">رصيد المحفظة</div><div class="v" id="sWallet">0</div></div>
       <div class="stat"><div class="k">ربح/خسارة غير محققة</div><div class="v" id="sUnreal">0</div></div>
       <div class="stat"><div class="k">الربح المحقق (من البيع)</div><div class="v" id="sReal">0</div></div>
-      <div class="stat"><div class="k">العائد على رأس المال</div><div class="v" id="sRet">0%</div></div>
+      <div class="stat"><div class="k">العائد على صافي المدفوع</div><div class="v" id="sRet">0%</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="priceCard">
       <h2>سعر الجرام الحالي <span class="muted" id="priceSaved"></span></h2>
       <div class="two">
-        <div><label>ذهب (جنيه/جم)</label><input id="pGold" type="number" inputmode="decimal" step="0.01" placeholder="0"></div>
-        <div><label>فضة (جنيه/جم)</label><input id="pSilver" type="number" inputmode="decimal" step="0.01" placeholder="0"></div>
+        <div><label>ذهب ٢٤ (جنيه/جم)</label><input id="pGold" type="number" inputmode="decimal" step="0.01" placeholder="0" oninput="onPriceTyping()"></div>
+        <div><label>فضة ٩٩٩ (جنيه/جم)</label><input id="pSilver" type="number" inputmode="decimal" step="0.01" placeholder="0" oninput="onPriceTyping()"></div>
       </div>
-      <button class="btn gold wide" style="margin-top:10px" onclick="savePrices()">حفظ السعر وحساب القيمة</button>
-      <div class="hint">السعر بيدخله انت، والتطبيق بيحسب بيه القيمة الحالية والربح غير المحقق.</div>
+      <div class="calc" style="display:block">
+        <div style="display:flex;justify-content:space-between;padding:2px 0"><span>قيمة الحيازة</span><b id="liveValue">—</b></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0"><span>الربح/الخسارة غير المحققة</span><b id="liveUnreal">—</b></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0"><span>إجمالي الأصول (حيازة + رصيد)</span><b id="liveTotal">—</b></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn gold" style="flex:1;padding:13px" onclick="savePrices()">حفظ السعر</button>
+        <button class="btn" id="liveBtn" onclick="fetchLivePrice()">تحديث السعر</button>
+      </div>
+      <div class="hint" id="liveNote">اكتب السعر بإيدك أو دوس «تحديث السعر» وتعدّله. الأرقام بتتحسب وانت بتكتب، والسعر محفوظ على جهازك.</div>
     </div>
 
     <div class="card">
@@ -350,13 +358,17 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 const SEED = [
 ];
 const KEY='goldSilverDB_v1';
-let db={tx:[],prices:{gold:0,silver:0},updatedAt:null};
+const DEF_PRICES={gold:6658.39,silver:79.02};
+let db={tx:[],prices:{gold:DEF_PRICES.gold,silver:DEF_PRICES.silver,savedAt:''},updatedAt:null};
 let userTotal=false, editing=null, curType='deposit', curMetal='gold', filter='all';
 
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function load(){
   try{const raw=localStorage.getItem(KEY); if(raw){db=JSON.parse(raw); if(!db.tx) db.tx=[];}}
   catch(e){console.warn(e)}
+  if(!db.prices||(!Number(db.prices.gold)&&!Number(db.prices.silver)&&!db.prices.savedAt)){
+    db.prices={gold:DEF_PRICES.gold,silver:DEF_PRICES.silver,savedAt:''};
+  }
   if(!db.tx||!db.tx.length){db.tx=clone(SEED); db.updatedAt=new Date().toISOString(); save();}
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('مش قادر أحفظ على المتصفح: '+e.message)}}
@@ -405,8 +417,10 @@ function analyze(){
   const unreal=value-cost;
   const realTotal=realized.reduce((s,r)=>s+r.profit,0);
   const invested=totals.deposit;
-  const ret=invested?((wallet+value+totals.withdraw-invested)/invested*100):0;
-  return {tx,hold,totals,realized,issues,monthly,wallet,minWallet,minAt,pg,ps,goldVal,silverVal,cost,value,unreal,realTotal,invested,ret};
+  const netPaid=invested-totals.withdraw;
+  const totalPL=wallet+value+totals.withdraw-invested;
+  const ret=netPaid>0?(totalPL/netPaid*100):null;
+  return {tx,hold,totals,realized,issues,monthly,wallet,minWallet,minAt,pg,ps,goldVal,silverVal,cost,value,unreal,realTotal,invested,netPaid,totalPL,ret};
 }
 
 /* ================= الرئيسية ================= */
@@ -429,10 +443,19 @@ function renderHome(){
   r.textContent=(a.realTotal>0?'+':'')+fmt(a.realTotal);
   r.className='v '+(a.realTotal>0?'pos':a.realTotal<0?'neg':'');
   const rt=document.getElementById('sRet');
-  if(priced){rt.textContent=(a.ret>=0?'+':'')+a.ret.toFixed(2)+'%';rt.className='v '+(a.ret>=0?'pos':'neg');}
+  if(priced&&a.ret!==null){rt.textContent=(a.ret>=0?'+':'')+a.ret.toFixed(2)+'%';rt.className='v '+(a.ret>=0?'pos':'neg');}
   else{rt.textContent='—';rt.className='v';}
-  document.getElementById('pGold').value=a.pg||'';
-  document.getElementById('pSilver').value=a.ps||'';
+  const gEl=document.getElementById('pGold'), sEl=document.getElementById('pSilver');
+  if(document.activeElement!==gEl) gEl.value=a.pg||'';
+  if(document.activeElement!==sEl) sEl.value=a.ps||'';
+  const lv=document.getElementById('liveValue'), lu=document.getElementById('liveUnreal'), lt=document.getElementById('liveTotal');
+  if(lv){
+    const hasP=(a.pg>0||a.ps>0)&&db.tx.length>0;
+    lv.textContent=hasP?fmt(a.value):'—';
+    lu.textContent=hasP?((a.unreal>=0?'+':'')+fmt(a.unreal)):'—';
+    lu.className=(hasP&&a.unreal<0)?'neg':(hasP?'pos':'');
+    lt.textContent=fmt(a.wallet+(hasP?a.value:a.cost));
+  }
   document.getElementById('priceSaved').textContent=db.prices.savedAt?('آخر تحديث '+db.prices.savedAt):'';
 
   let h='<table><thead><tr><th>المعدن</th><th>الجرامات</th><th>متوسط التكلفة</th><th>القيمة الحالية</th><th>الربح</th></tr></thead><tbody>';
@@ -466,10 +489,42 @@ function renderHome(){
   renderTx();
 }
 
+function readPriceInputs(){
+  return {gold:Number(document.getElementById('pGold').value||0),silver:Number(document.getElementById('pSilver').value||0)};
+}
+function onPriceTyping(){
+  const v=readPriceInputs();
+  db.prices={gold:v.gold,silver:v.silver,savedAt:db.prices.savedAt||''};
+  save(); renderAll();
+}
 function savePrices(){
-  db.prices={gold:Number(document.getElementById('pGold').value||0),silver:Number(document.getElementById('pSilver').value||0),
+  const v=readPriceInputs();
+  db.prices={gold:v.gold,silver:v.silver,
     savedAt:new Date().toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
-  save(); renderHome(); renderAnalysis();
+  save(); renderAll();
+}
+async function fetchLivePrice(){
+  const btn=document.getElementById('liveBtn'), note=document.getElementById('liveNote');
+  btn.disabled=true; const old=btn.textContent; btn.textContent='بجيب السعر...';
+  try{
+    const [g,s,fx]=await Promise.all([
+      fetch('https://api.gold-api.com/price/XAU').then(r=>r.json()),
+      fetch('https://api.gold-api.com/price/XAG').then(r=>r.json()),
+      fetch('https://open.er-api.com/v6/latest/USD').then(r=>r.json())
+    ]);
+    const usd=fx&&fx.rates&&fx.rates.EGP, OZ=31.1034768;
+    if(!usd||!g.price||!s.price) throw new Error('مفيش بيانات');
+    const gold=+(g.price/OZ*usd).toFixed(2), silver=+(s.price/OZ*usd).toFixed(2);
+    document.getElementById('pGold').value=gold;
+    document.getElementById('pSilver').value=silver;
+    db.prices={gold:gold,silver:silver,
+      savedAt:new Date().toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+    save(); renderAll();
+    note.textContent='السعر العالمي محوّل بسعر الدولار '+Number(usd).toFixed(2)+' جنيه. سعر السوق المحلي بيبقى أعلى شوية (بريميوم)، فعدّله لو عندك سعر أدق.';
+  }catch(e){
+    note.textContent='مش قادر أجيب السعر دلوقتي. اكتب السعر بإيدك والأرقام هتتحسب على طول.';
+  }
+  btn.textContent=old; btn.disabled=false;
 }
 
 /* ================= المعاملات ================= */
@@ -523,12 +578,13 @@ function renderAnalysis(){
     ['ربح/خسارة غير محققة',(a.pg||a.ps)?a.unreal:'—'],
     ['الربح المحقق من البيع',a.realTotal],
     ['إجمالي اللي حطه (الإيداعات)',a.invested],
-    ['العائد على رأس المال',(a.pg||a.ps)?(a.ret.toFixed(2)+'%'):'—']
+    ['العائد على صافي المدفوع',((a.pg||a.ps)&&a.ret!==null)?(a.ret.toFixed(2)+'%'):'—']
   ];
   document.getElementById('cashRows').innerHTML=rows.map(([k,v],i)=>{
     const n=typeof v==='number'?v:null;
-    const cls=(i>=8&&i<11)?(n>=0?'pos':'neg'):'';
-    return '<div class="rowline"><span>'+k+'</span><span class="'+cls+'">'+fmt(v)+'</span></div>';
+    const cls=(i>=8&&i<11&&n!==null)?(n>=0?'pos':'neg'):'';
+    const txt=(typeof v==='string')?v:fmt(v);
+    return '<div class="rowline"><span>'+k+'</span><span class="'+cls+'">'+txt+'</span></div>';
   }).join('');
 
   let r='<table><thead><tr><th>العملية</th><th>التاريخ</th><th>الوزن</th><th>متوسط التكلفة</th><th>الربح</th></tr></thead><tbody>';
@@ -679,7 +735,7 @@ function exportXLS(){
     ['إجمالي المشتريات',a.totals.buy],['إجمالي المبيعات',a.totals.sell],['رصيد المحفظة',a.wallet],
     ['حيازة الذهب (جم)',a.hold.gold.g],['تكلفة الذهب',a.hold.gold.cost],['حيازة الفضة (جم)',a.hold.silver.g],['تكلفة الفضة',a.hold.silver.cost],
     ['الربح المحقق',a.realTotal],['سعر جرام الذهب',a.pg],['سعر جرام الفضة',a.ps],
-    ['قيمة الحيازة',a.value],['ربح غير محقق',a.unreal],['العائد %',Number(a.ret.toFixed(2))]];
+    ['قيمة الحيازة',a.value],['ربح غير محقق',a.unreal],['العائد %',(a.ret===null?'':Number(a.ret.toFixed(2)))]];
   let h='<html dir="rtl"><head><meta charset="utf-8"></head><body>';
   h+='<table border="1" cellspacing="0" cellpadding="4" style="font-family:Arial;font-size:11pt">';
   h+='<tr>'+HEAD.map(x=>'<th style="background:#f2e6c0">'+x+'</th>').join('')+'</tr>';
@@ -769,17 +825,18 @@ function renderReports(){
   const rate=xirr(withEnd);
   const days=flows.length?Math.max(1,Math.round((now.getTime()-flows[0].t)/86400000)):0;
   const totalProfit=a.realTotal+(priced?a.unreal:0);
-  const profitPct=a.invested?(totalProfit/a.invested*100):null;
+  const netPaid=a.invested-a.totals.withdraw;
+  const profitPct=netPaid>0?(totalProfit/netPaid*100):null;
   const soldCost=a.realized.reduce((s,r)=>s+r.basis,0);
   const realPct=soldCost?(a.realTotal/soldCost*100):null;
   const unrealPct=(priced&&a.cost)?(a.unreal/a.cost*100):null;
   const kpi=[
     ['رأس المال اللي دفعته (إيداعات)',fmt(a.invested),''],
     ['اللي سحبته',fmt(a.totals.withdraw),''],
-    ['صافي اللي دخل المحفظة',fmt(a.invested-a.totals.withdraw),''],
+    ['صافي اللي دخل المحفظة (إيداعات − مسحوبات)',fmt(netPaid),''],
     ['القيمة الحالية'+(priced?'':' (على التكلفة)'),fmt(valNow),''],
     ['إجمالي الربح (محقق + غير محقق)',(totalProfit>0?'+':'')+fmt(totalProfit),totalProfit>0?'pos':totalProfit<0?'neg':''],
-    ['نسبة الربح على رأس المال',pctTxt(profitPct),profitPct>=0?'pos':'neg'],
+    ['نسبة الربح على صافي المدفوع (إيداعات − مسحوبات)',pctTxt(profitPct),profitPct>=0?'pos':'neg'],
     ['نسبة الربح المحقق (على تكلفة المبيعات)',pctTxt(realPct),realPct>=0?'pos':'neg'],
     ['نسبة الربح غير المحقق (على تكلفة الحيازة)',pctTxt(unrealPct),unrealPct>=0?'pos':'neg'],
     ['العائد السنوي XIRR',pctTxt(rate===null?null:rate*100),rate>=0?'pos':'neg'],
@@ -853,7 +910,7 @@ renderHome();
 renderAnalysis();
 renderReports();
 $('aboutData').innerHTML='النسخة المنشورة هنا <b>فاضية</b>: مفيش أي أرقام جوّاها، وأي حد يفتح اللينك مش هيشوف بياناتك.'+
- '<br><br>بياناتك (28 معاملة) بتوصلك في ملف <b>gold-silver-data.txt</b> على واتساب. نزّله، وبعدين من هنا: إعدادات ← استرجاع نسخة ← اختار الملف ← استيراد.'+
+ '<br><br>بياناتك (29 معاملة) بتوصلك في ملف <b>gold-silver-data.txt</b> على واتساب. نزّله، وبعدين من هنا: إعدادات ← استرجاع نسخة ← اختار الملف ← استيراد.'+
  '<br><br>بعد الاستيراد كل حاجة بتتحفظ في متصفح جهازك بس (localStorage) ومش بتطلع على أي سيرفر. خد نسخة JSON من وقت للتاني كاحتياطي.';
 $('hdrSub').textContent=db.tx.length+' معاملة · محفوظة على جهازك';
 function applyHash(){
@@ -867,4 +924,4 @@ applyHash();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dlg').open) closeForm();});
 </script>
 </body>
-</html>
+  </html>
