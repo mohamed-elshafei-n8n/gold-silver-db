@@ -186,8 +186,11 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
         <div style="display:flex;justify-content:space-between;padding:2px 0"><span>الربح/الخسارة غير المحققة</span><b id="liveUnreal">—</b></div>
         <div style="display:flex;justify-content:space-between;padding:2px 0"><span>إجمالي الأصول (حيازة + رصيد)</span><b id="liveTotal">—</b></div>
       </div>
-      <button class="btn gold wide" style="margin-top:10px;padding:13px" onclick="savePrices()">حفظ السعر المحلي</button>
-      <div class="hint" style="text-align:start;margin-top:8px">السعر المحلي بيدخله انت بس. مفيش أي مصدر بيغيّره. الأرقام بتتحسب وانت بتكتب.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn gold" style="flex:1;padding:13px" onclick="savePrices()">حفظ السعر المحلي</button>
+        <button class="btn" id="localBtn" style="flex:0 0 auto;padding:13px 14px;background:transparent;border:1px solid var(--gold);color:var(--gold2)" onclick="fetchLocal()">جيب السعر المحلي</button>
+      </div>
+      <div class="hint" style="text-align:start;margin-top:8px" id="localNote">السعر المحلي بيدخله انت. زرار «جيب السعر المحلي» بيقترح سعر الذهب من جولد بيليون وانت تعدّله أو تسيبه. الفضة بتتكتب بإيدك (المصدر مبيعلنش سعرها).</div>
 
       <div class="sep"></div>
 
@@ -543,6 +546,28 @@ function savePrices(){
   db.prices={gold:v.gold,silver:v.silver,
     savedAt:new Date().toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
   save(); renderAll();
+}
+async function fetchLocal(){
+  const btn=document.getElementById('localBtn'), note=document.getElementById('localNote');
+  const old=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='بيجيب...'; }
+  try{
+    const r=await fetch('https://goldbullioneg.com/?rest_route=/gbs/prices',{cache:'no-store'});
+    if(!r.ok) throw new Error('http '+r.status);
+    const list=await r.json();
+    const g=list.find(x=>x&&x.description&&x.description.indexOf('24')>-1);
+    if(!g||!(Number(g.bidValue)>0)) throw new Error('no gold');
+    const bid=Number(g.bidValue), ask=Number(g.askValue);
+    const gEl=document.getElementById('pGold');
+    if(gEl) gEl.value=bid;
+    db.prices={gold:bid, silver:Number(document.getElementById('pSilver').value||0),
+      savedAt:new Date().toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
+    save(); renderAll();
+    if(note) note.textContent='السعر جاي من جولد بيليون (goldbullioneg.com) عيار ٢٤: بيع للمحل '+fmt(bid)+' وشراء '+fmt(ask)+'. حطيت البيع للمحل وانت عدّله لو تحب. الفضة محتاجة إدخال يدوي.';
+  }catch(e){
+    if(note) note.textContent='مش قادر أجيب السعر المحلي دلوقتي (المصدر ممكن يكون واقف أو رافض الطلب). اكتب السعر بإيدك عادي.';
+  }
+  if(btn){ btn.textContent=old; btn.disabled=false; }
 }
 const OZ_G=31.1034768;
 function worldGram(w){
