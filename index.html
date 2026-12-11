@@ -177,6 +177,16 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
     </div>
 
     <div class="card">
+      <h2>متوسط التكلفة مقابل سعر السوق</h2>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>المعدن</th><th>متوسط تكلفة الجرام</th><th>سعر السوق</th><th>الفرق (ج/جم)</th><th>الفرق %</th></tr></thead>
+        <tbody id="avgTbl"></tbody></table>
+      </div>
+      <div id="avgMix" style="margin-top:10px"></div>
+      <div class="hint" style="text-align:start">متوسط تكلفة الجرام = تكلفة الحيازة ÷ الجرامات، شامل المصنعية والرسوم. «مدمج» معناه الذهب والفضة مع بعض بالمبلغ، مش متوسط جرام واحد — جرام الذهب مش زي جرام الفضة.</div>
+    </div>
+
+    <div class="card">
       <h2>الحيازة الحالية</h2>
       <div id="holdTbl"></div>
     </div>
@@ -196,6 +206,10 @@ td.n{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 
   <!-- ============ التحليل ============ -->
   <section class="view" id="v-an">
+    <div class="card">
+      <h2>العائد التراكمي مع الكاش فلو</h2>
+      <div id="retRows"></div>
+    </div>
     <div class="card">
       <h2>ملخص الكاش</h2>
       <div id="cashRows"></div>
@@ -469,6 +483,7 @@ function renderHome(){
   h+='</tbody></table>';
   if(!a.pg&&!a.ps) h+='<div class="hint">القيمة الحالية بتظهر بعد ما تدخل سعر الجرام فوق.</div>';
   document.getElementById('holdTbl').innerHTML=h;
+  renderAvg(a);
 
   const box=document.getElementById('issues');
   const walletCheck=a.totals.deposit-a.totals.withdraw;
@@ -564,8 +579,50 @@ function renderTx(){
 }
 
 /* ================= التحليل ================= */
+function renderAvg(a){
+  const tb=document.getElementById('avgTbl'); if(!tb) return;
+  const hasP=a.pg>0||a.ps>0;
+  const M=[['gold','ذهب ٢٤','au',a.pg],['silver','فضة ٩٩٩','ag',a.ps]];
+  let h='';
+  M.forEach(([k,label,dot,p])=>{
+    const hh=a.hold[k];
+    if(!hh.g){ h+='<tr><td><span class="metal"><span class="dot '+dot+'"></span>'+label+'</span></td><td class="n muted" colspan="4">مفيش حيازة</td></tr>'; return; }
+    const avg=hh.cost/hh.g;
+    const diff=p?p-avg:null;
+    const pct=(p&&avg)?(diff/avg*100):null;
+    h+='<tr><td><span class="metal"><span class="dot '+dot+'"></span>'+label+'</span></td>'+
+       '<td class="n">'+fmt(avg)+'</td>'+
+       '<td class="n">'+(p?fmt(p):'—')+'</td>'+
+       '<td class="n '+(diff===null?'':diff>=0?'pos':'neg')+'">'+(diff===null?'—':((diff>=0?'+':'')+fmt(diff)))+'</td>'+
+       '<td class="n '+(pct===null?'':pct>=0?'pos':'neg')+'">'+(pct===null?'—':((pct>=0?'+':'')+pct.toFixed(2)+'%'))+'</td></tr>';
+  });
+  tb.innerHTML=h;
+  const box=document.getElementById('avgMix'); if(!box) return;
+  if(!a.cost){ box.innerHTML='<div class="hint">مفيش حيازة دلوقتي، فمفيش متوسط تكلفة.</div>'; return; }
+  const d=hasP?a.value-a.cost:null;
+  const pct=hasP?(d/a.cost*100):null;
+  let m='<div class="rowline"><span>الحيازة كلها <span class="muted">(مدمج)</span> — التكلفة '+fmt(a.cost)+(hasP?' مقابل القيمة '+fmt(a.value):'')+'</span>'+
+        '<span class="'+(d===null?'':d>=0?'pos':'neg')+'">'+(d===null?'—':((d>=0?'+':'')+fmt(d)+' ('+(pct>=0?'+':'')+pct.toFixed(2)+'%)'))+'</span></div>';
+  if(!hasP) m+='<div class="hint" style="text-align:start">الفروق بتظهر بعد ما تحدد سعر الجرام فوق.</div>';
+  box.innerHTML=m;
+}
 function renderAnalysis(){
   const a=analyze();
+  const R=retStats(a);
+  const pr=R.profitPct, xr=(R.rate===null?null:R.rate*100);
+  const rrows=[
+    ['إجمالي الربح أو الخسارة (محقق + غير محقق)',(R.totalProfit>0?'+':'')+fmt(R.totalProfit),(R.totalProfit>=0?'pos':'neg'),
+      'ده اللي كسبته أو خسرته لو قفلت الحيازة بسعر النهاردة، ومعه أرباح أو خساير البيع اللي قفلتها قبل كده.'],
+    ['صافي الكاش اللي حطيته (إيداعات − مسحوبات)',fmt(R.netPaid),'',
+      'ده رأس مالك اللي شغال في المحفظة دلوقتي، بعد اللي سحبته.'],
+    ['العائد التراكمي على صافي المدفوع',(pr===null?'—':((pr>=0?'+':'')+pr.toFixed(2)+'%')),(pr===null?'':pr>=0?'pos':'neg'),
+      'إجمالي الربح ÷ صافي الكاش اللي حطيته. بيقول كسبت كام على اللي دفعته، بس مش بيحسب إن الفلوس قاعدة من امتى.'],
+    ['العائد السنوي XIRR',(xr===null?'—':((xr>=0?'+':'')+xr.toFixed(2)+'%')),(xr===null?'':xr>=0?'pos':'neg'),
+      'نفس الربح محسوب كنسبة سنوية على مدة كل إيداع وسحب (زي الفايدة المركبة). مدة الاستثمار '+R.days+' يوم. لو الرقم أقل من التراكمي، معناه إن فلوسك قاعدة من فترة طويلة.']
+  ];
+  document.getElementById('retRows').innerHTML=rrows.map(([k,v,c,note])=>
+    '<div class="rowline"><span>'+k+'</span><span class="'+c+'">'+v+'</span></div>'+
+    '<div class="note" style="margin:-2px 0 8px;font-size:11px">'+note+'</div>').join('');
   const rows=[
     ['إجمالي الإيداعات',a.totals.deposit],
     ['إجمالي السحوبات',a.totals.withdraw],
@@ -807,13 +864,8 @@ function xirr(cfs){
   return (lo+hi)/2;
 }
 const pctTxt=(v,d)=>(v===null||v===undefined||!isFinite(v))?'—':(v>=0?'+':'')+Number(v).toFixed(d===undefined?2:d)+'%';
-function renderReports(){
-  const a=analyze();
+function retStats(a){
   const priced=a.pg>0||a.ps>0;
-  const rg=document.getElementById('rGold'), rs=document.getElementById('rSilver');
-  if(rg&&document.activeElement!==rg) rg.value=a.pg||'';
-  if(rs&&document.activeElement!==rs) rs.value=a.ps||'';
-  const now=new Date();
   const valNow=a.wallet+(priced?a.value:a.cost);
   const flows=[];
   a.tx.forEach(t=>{
@@ -821,12 +873,22 @@ function renderReports(){
     if(t.type==='withdraw') flows.push({t:new Date(t.dt).getTime(),v:Number(t.total||0),label:'سحب',ref:t.ref});
   });
   flows.sort((x,y)=>x.t-y.t);
-  const withEnd=flows.concat([{t:now.getTime(),v:valNow,label:'القيمة الحالية',ref:''}]);
-  const rate=xirr(withEnd);
-  const days=flows.length?Math.max(1,Math.round((now.getTime()-flows[0].t)/86400000)):0;
+  const now=Date.now();
+  const rate=xirr(flows.concat([{t:now,v:valNow,label:'القيمة الحالية',ref:''}]));
+  const days=flows.length?Math.max(1,Math.round((now-flows[0].t)/86400000)):0;
   const totalProfit=a.realTotal+(priced?a.unreal:0);
   const netPaid=a.invested-a.totals.withdraw;
   const profitPct=netPaid>0?(totalProfit/netPaid*100):null;
+  return {priced,valNow,rate,days,totalProfit,netPaid,profitPct};
+}
+function renderReports(){
+  const a=analyze();
+  const priced=a.pg>0||a.ps>0;
+  const rg=document.getElementById('rGold'), rs=document.getElementById('rSilver');
+  if(rg&&document.activeElement!==rg) rg.value=a.pg||'';
+  if(rs&&document.activeElement!==rs) rs.value=a.ps||'';
+  const RS=retStats(a);
+  const valNow=RS.valNow, rate=RS.rate, days=RS.days, totalProfit=RS.totalProfit, netPaid=RS.netPaid, profitPct=RS.profitPct;
   const soldCost=a.realized.reduce((s,r)=>s+r.basis,0);
   const realPct=soldCost?(a.realTotal/soldCost*100):null;
   const unrealPct=(priced&&a.cost)?(a.unreal/a.cost*100):null;
