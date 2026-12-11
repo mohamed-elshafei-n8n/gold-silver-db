@@ -944,7 +944,7 @@ function retStats(a){
   const totalProfit=a.realTotal+(priced?a.unreal:0);
   const netPaid=a.invested-a.totals.withdraw;
   const profitPct=netPaid>0?(totalProfit/netPaid*100):null;
-  return {priced,valNow,rate,days,totalProfit,netPaid,profitPct};
+  return {priced,valNow,rate,days,totalProfit,netPaid,profitPct,flows};
 }
 function renderReports(){
   const a=analyze();
@@ -953,7 +953,8 @@ function renderReports(){
   if(rg&&document.activeElement!==rg) rg.value=a.pg||'';
   if(rs&&document.activeElement!==rs) rs.value=a.ps||'';
   const RS=retStats(a);
-  const valNow=RS.valNow, rate=RS.rate, days=RS.days, totalProfit=RS.totalProfit, netPaid=RS.netPaid, profitPct=RS.profitPct;
+  const now=new Date();
+  const valNow=RS.valNow, rate=RS.rate, days=RS.days, totalProfit=RS.totalProfit, netPaid=RS.netPaid, profitPct=RS.profitPct, flows=RS.flows;
   const soldCost=a.realized.reduce((s,r)=>s+r.basis,0);
   const realPct=soldCost?(a.realTotal/soldCost*100):null;
   const unrealPct=(priced&&a.cost)?(a.unreal/a.cost*100):null;
